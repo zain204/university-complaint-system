@@ -1,0 +1,19 @@
+.env
+.env.*
+.pgpass
+pgpass.conf
+.pg_service.conf
+pg_service.conf
+.venv/
+__pycache__/
+
+# Local databases, journal files, backups, and application data exports
+*.db
+*.db-*
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.sqlite3-*
+/database/*.bak
+/database/*.backup
+campus_complaints_export.sql

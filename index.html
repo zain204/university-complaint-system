@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Campus Complaint & Maintenance Management System</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Top Navigation Bar -->
+  <header id="appHeader" class="app-header hidden">
+    <div class="header-inner">
+      <div class="brand">
+        <div class="brand-badge" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 21h18" />
+            <path d="M5 21V7l7-4 7 4v14" />
+            <path d="M9 21v-6h6v6" />
+          </svg>
+        </div>
+        <div>
+          <h1>Campus Complaint &amp; Maintenance Portal</h1>
+          <p class="brand-sub">COMSATS University Islamabad, Sahiwal Campus</p>
+        </div>
+      </div>
+      <div class="header-user">
+        <div class="user-pill">
+          <span id="headerAvatar" class="user-avatar">U</span>
+          <div class="user-meta">
+            <span id="headerUserName" class="user-name">User</span>
+            <span id="headerUserRole" class="role-badge">Role</span>
+          </div>
+        </div>
+        <button id="logoutBtn" type="button" class="btn btn-outline-light btn-sm">Sign Out</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- ==================== AUTHENTICATION ==================== -->
+    <section id="authSection" class="auth-wrapper">
+      <div class="auth-shell">
+        <div class="auth-aside">
+          <div class="aside-top">
+            <div class="aside-brand-row">
+              <div class="aside-icon" aria-hidden="true">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+                  <path d="m9 12 2 2 4-4" />
+                </svg>
+              </div>
+              <span class="aside-badge">COMSATS University · Sahiwal</span>
+            </div>
+            <h2>Campus Complaint &amp; Maintenance Portal</h2>
+            <p class="aside-lead">
+              Report campus facility issues directly to the maintenance office and track every step from submission to resolution.
+            </p>
+          </div>
+
+          <div class="aside-features">
+            <div class="aside-feature-item">
+              <span class="feature-dot"></span>
+              <div>
+                <strong>Academic &amp; Lab Facilities</strong>
+                <span>Classrooms, labs, furniture, electricity &amp; Wi-Fi</span>
+              </div>
+            </div>
+            <div class="aside-feature-item">
+              <span class="feature-dot"></span>
+              <div>
+                <strong>Live Ticket Tracking</strong>
+                <span>Unique tracking ID with full status timeline</span>
+              </div>
+            </div>
+            <div class="aside-feature-item">
+              <span class="feature-dot"></span>
+              <div>
+                <strong>Role-Secured Access</strong>
+                <span>Dedicated Student &amp; Maintenance Staff portals</span>
+              </div>
+            </div>
+          </div>
+
+          <p class="aside-foot">Estate &amp; Campus Maintenance Management System</p>
+        </div>
+
+        <div class="auth-card">
+          <!-- Student Mode Header & Tabs -->
+          <div id="studentAuthHead">
+            <div class="auth-header">
+              <h3>Student Portal</h3>
+              <p>Sign in with your university account or register as a student.</p>
+            </div>
+
+            <div class="auth-tabs" role="tablist">
+              <button id="tabLogin" type="button" class="tab-btn active" data-tab="loginForm">Sign In</button>
+              <button id="tabRegister" type="button" class="tab-btn" data-tab="registerForm">Student Register</button>
+            </div>
+          </div>
+
+          <!-- Admin Mode Header -->
+          <div id="adminAuthHead" class="hidden">
+            <div class="auth-header">
+              <span class="restricted-pill">Authorized Staff Only</span>
+              <h3>Administrator Sign In</h3>
+              <p>Administrator accounts cannot be self-registered. Sign in with pre-authorized staff credentials.</p>
+            </div>
+          </div>
+
+          <!-- Login Form (Student or Admin) -->
+          <form id="loginForm" class="auth-form" novalidate>
+            <div id="loginError" class="alert alert-error hidden" role="alert"></div>
+
+            <div class="form-group">
+              <label for="loginEmail">University Email</label>
+              <input id="loginEmail" type="email" autocomplete="email" placeholder="student@cui.edu.pk" required />
+            </div>
+
+            <div class="form-group">
+              <label for="loginPassword">Password</label>
+              <div class="password-field">
+                <input id="loginPassword" type="password" autocomplete="current-password" placeholder="Enter your password" required />
+                <button type="button" class="toggle-pass-btn" data-target="loginPassword" aria-label="Show password">Show</button>
+              </div>
+            </div>
+
+            <button id="loginSubmitBtn" type="submit" class="btn btn-primary btn-full btn-lg">Sign In</button>
+          </form>
+
+          <!-- Student Registration Form -->
+          <form id="registerForm" class="auth-form hidden" novalidate>
+            <div id="registerError" class="alert alert-error hidden" role="alert"></div>
+            <div id="registerSuccess" class="alert alert-success hidden" role="status"></div>
+
+            <div class="form-group">
+              <label for="regName">Full Name</label>
+              <input id="regName" type="text" placeholder="Enter your full name" required />
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label for="regNo">Registration No.</label>
+                <input id="regNo" type="text" placeholder="CUI/FA23-BSE-000/SWL" required />
+              </div>
+              <div class="form-group">
+                <label for="regDept">Department</label>
+                <input id="regDept" type="text" placeholder="e.g. Computer Science" required />
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="regEmail">University Email</label>
+              <input id="regEmail" type="email" placeholder="name@cui.edu.pk" required />
+            </div>
+
+            <div class="form-group">
+              <label for="regPassword">Password</label>
+              <div class="password-field">
+                <input id="regPassword" type="password" placeholder="Minimum 6 characters" required />
+                <button type="button" class="toggle-pass-btn" data-target="regPassword" aria-label="Show password">Show</button>
+              </div>
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-full btn-lg">Create Student Account</button>
+          </form>
+
+          <!-- Portal Mode Switch Footer -->
+          <div class="auth-switch-bar">
+            <div id="toAdminBar">
+              <span class="muted">Maintenance Staff?</span>
+              <button id="switchToAdminBtn" type="button" class="link-btn">Administrator Portal &rarr;</button>
+            </div>
+            <div id="toStudentBar" class="hidden">
+              <button id="switchToStudentBtn" type="button" class="link-btn">&larr; Back to Student Portal</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== STUDENT PORTAL ==================== -->
+    <section id="studentSection" class="dashboard hidden">
+      <div class="section-banner">
+        <div>
+          <span class="banner-eyebrow">Student Workspace</span>
+          <h2>Student Complaint Portal</h2>
+          <p id="studentWelcomeMeta" class="muted">Report facility issues and track maintenance progress.</p>
+        </div>
+        <div class="stats-inline">
+          <div class="mini-stat">
+            <span id="stuTotalCount" class="mini-stat-val">0</span>
+            <span class="mini-stat-lbl">Total</span>
+          </div>
+          <div class="mini-stat mini-stat-active">
+            <span id="stuPendingCount" class="mini-stat-val">0</span>
+            <span class="mini-stat-lbl">Active</span>
+          </div>
+          <div class="mini-stat mini-stat-done">
+            <span id="stuResolvedCount" class="mini-stat-val">0</span>
+            <span class="mini-stat-lbl">Resolved</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="student-grid">
+        <!-- Submit Complaint Form -->
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h3>Submit New Complaint</h3>
+              <p class="card-sub">Provide accurate location and issue details for faster maintenance.</p>
+            </div>
+          </div>
+          <form id="complaintForm" class="card-body" novalidate>
+            <div id="complaintError" class="alert alert-error hidden" role="alert"></div>
+            <div id="complaintSuccess" class="alert alert-success hidden" role="status"></div>
+
+            <div class="form-group">
+              <label for="compCategory">Facility Category</label>
+              <select id="compCategory" required>
+                <option value="">-- Select Facility --</option>
+              </select>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label for="compLocation">Location / Room No.</label>
+                <input id="compLocation" type="text" placeholder="e.g. Academic Block, Room C-204" required />
+              </div>
+              <div class="form-group">
+                <label for="compPriority">Priority Level</label>
+                <select id="compPriority" required>
+                  <option value="Low">Low</option>
+                  <option value="Medium" selected>Medium</option>
+                  <option value="High">High</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="compTitle">Complaint Subject</label>
+              <input id="compTitle" type="text" maxlength="100" placeholder="Brief summary of the issue" required />
+            </div>
+
+            <div class="form-group">
+              <label for="compDescription">Detailed Description</label>
+              <textarea id="compDescription" rows="4" maxlength="500" placeholder="Describe the issue clearly so maintenance staff can inspect and resolve it..." required></textarea>
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-full">Submit Complaint</button>
+          </form>
+        </div>
+
+        <!-- Student Complaints List -->
+        <div class="card">
+          <div class="card-header">
+            <h3>My Complaints</h3>
+            <div class="filter-inline">
+              <select id="stuFilterStatus" aria-label="Filter my complaints by status">
+                <option value="All">All Statuses</option>
+                <option value="Pending">Pending</option>
+                <option value="In Progress">In Progress</option>
+                <option value="Resolved">Resolved</option>
+                <option value="Rejected">Rejected</option>
+              </select>
+            </div>
+          </div>
+          <div class="card-body">
+            <div id="studentComplaintList" class="complaint-list"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== ADMINISTRATOR PORTAL ==================== -->
+    <section id="adminSection" class="dashboard hidden">
+      <div class="section-banner">
+        <div>
+          <span class="banner-eyebrow">Estate &amp; Maintenance Office</span>
+          <h2>Administration &amp; Maintenance Overview</h2>
+          <p class="muted">Review submitted campus complaints, update resolution status, and export summary reports.</p>
+        </div>
+        <div class="banner-actions">
+          <button id="exportSqlBtn" type="button" class="btn btn-secondary btn-sm">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+              <polyline points="7 10 12 15 17 10" />
+              <line x1="12" y1="15" x2="12" y2="3" />
+            </svg>
+            Export Database (.sql)
+          </button>
+          <button id="printSummaryBtn" type="button" class="btn btn-primary btn-sm">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="6 9 6 2 18 2 18 9" />
+              <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
+              <rect x="6" y="14" width="12" height="8" />
+            </svg>
+            Print Summary Report
+          </button>
+        </div>
+      </div>
+
+      <!-- Summary KPI Cards -->
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <span class="kpi-label">Total Complaints</span>
+          <strong id="kpiTotal" class="kpi-value">0</strong>
+        </div>
+        <div class="kpi-card kpi-pending">
+          <span class="kpi-label">Pending</span>
+          <strong id="kpiPending" class="kpi-value">0</strong>
+        </div>
+        <div class="kpi-card kpi-progress">
+          <span class="kpi-label">In Progress</span>
+          <strong id="kpiProgress" class="kpi-value">0</strong>
+        </div>
+        <div class="kpi-card kpi-resolved">
+          <span class="kpi-label">Resolved</span>
+          <strong id="kpiResolved" class="kpi-value">0</strong>
+        </div>
+        <div class="kpi-card kpi-rejected">
+          <span class="kpi-label">Rejected</span>
+          <strong id="kpiRejected" class="kpi-value">0</strong>
+        </div>
+      </div>
+
+      <!-- Summary Breakdown Section -->
+      <div class="summary-grid">
+        <div class="card">
+          <div class="card-header">
+            <h3>Complaints by Facility</h3>
+          </div>
+          <div id="categorySummaryBody" class="card-body"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h3>Priority &amp; Resolution Overview</h3>
+          </div>
+          <div id="prioritySummaryBody" class="card-body"></div>
+        </div>
+      </div>
+
+      <!-- All Complaints Management Table -->
+      <div class="card">
+        <div class="card-header admin-table-header">
+          <h3>Campus Complaint Records</h3>
+          <div class="toolbar">
+            <input id="adminSearchInput" type="search" placeholder="Search ID, title, student, location..." />
+            <select id="adminFilterCategory" aria-label="Filter by category">
+              <option value="All">All Facilities</option>
+            </select>
+            <select id="adminFilterStatus" aria-label="Filter by status">
+              <option value="All">All Statuses</option>
+              <option value="Pending">Pending</option>
+              <option value="In Progress">In Progress</option>
+              <option value="Resolved">Resolved</option>
+              <option value="Rejected">Rejected</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="table-responsive" role="region" aria-label="Campus complaint records" tabindex="0">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Complaint ID</th>
+                <th>Student</th>
+                <th>Facility</th>
+                <th>Location &amp; Subject</th>
+                <th>Priority</th>
+                <th>Status</th>
+                <th>Submitted</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="adminComplaintsTbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ==================== MODAL: COMPLAINT DETAILS / ADMIN UPDATE ==================== -->
+  <div id="complaintModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-backdrop" id="modalBackdrop"></div>
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <div>
+          <span id="modalTrackingCode" class="tracking-chip">CMP-2026-001</span>
+          <h3 id="modalTitle">Complaint Details</h3>
+        </div>
+        <button id="closeModalBtn" type="button" class="icon-close" aria-label="Close modal">&times;</button>
+      </div>
+
+      <div class="modal-body">
+        <div class="detail-grid">
+          <div><span class="detail-lbl">Student:</span> <strong id="modalStudent">-</strong></div>
+          <div><span class="detail-lbl">Facility:</span> <strong id="modalCategory">-</strong></div>
+          <div><span class="detail-lbl">Location:</span> <strong id="modalLocation">-</strong></div>
+          <div><span class="detail-lbl">Priority:</span> <strong id="modalPriority">-</strong></div>
+          <div><span class="detail-lbl">Current Status:</span> <span id="modalStatusBadge" class="status-badge">Pending</span></div>
+          <div><span class="detail-lbl">Submitted On:</span> <span id="modalDate">-</span></div>
+        </div>
+
+        <div class="detail-desc">
+          <span class="detail-lbl">Description</span>
+          <p id="modalDescription"></p>
+        </div>
+
+        <!-- Admin Update Form -->
+        <form id="adminUpdateForm" class="update-box hidden" novalidate>
+          <h4>Update Resolution Status</h4>
+          <div id="updateError" class="alert alert-error hidden" role="alert"></div>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="updateStatusSelect">Status</label>
+              <select id="updateStatusSelect" required>
+                <option value="Pending">Pending</option>
+                <option value="In Progress">In Progress</option>
+                <option value="Resolved">Resolved</option>
+                <option value="Rejected">Rejected</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="updateRemarksInput">Administrator Remarks</label>
+              <input id="updateRemarksInput" type="text" placeholder="Enter action taken or technician assignment" required />
+            </div>
+          </div>
+          <button type="submit" class="btn btn-primary">Save Update</button>
+        </form>
+
+        <!-- Audit History Timeline -->
+        <div class="history-box">
+          <h4>Activity Log</h4>
+          <ul id="modalHistoryList" class="history-list"></ul>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <footer class="app-footer">
+    <p>Campus Complaint &amp; Maintenance Management System &bull; COMSATS University Islamabad, Sahiwal Campus</p>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
