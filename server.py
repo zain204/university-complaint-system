@@ -25,10 +25,14 @@ from urllib.parse import parse_qs, urlparse
 
 import psycopg
 from dotenv import load_dotenv
+from psycopg.conninfo import conninfo_to_dict, make_conninfo
 from psycopg.rows import dict_row
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-load_dotenv(os.path.join(BASE_DIR, ".env"), interpolate=False)
+ON_RENDER = os.environ.get("RENDER") == "true"
+if not ON_RENDER:
+    load_dotenv(os.path.join(BASE_DIR, ".env"), interpolate=False)
+DATABASE_URL = os.environ.get("DATABASE_URL")
 DB_DIR = os.path.join(BASE_DIR, "database")
 DB_SCHEMA = os.path.join(DB_DIR, "campus_complaints.sql")
 DB_SETTINGS = {
@@ -37,8 +41,8 @@ DB_SETTINGS = {
     "dbname": os.environ.get("PGDATABASE", "campus_complaints"),
 }
 APPLICATION_TABLES = ("users", "categories", "complaints", "complaint_history")
-HOST = "127.0.0.1"
-PORT = int(os.environ.get("CCMS_PORT", "8090"))
+HOST = "0.0.0.0" if ON_RENDER else "127.0.0.1"
+PORT = int(os.environ.get("PORT", "10000") if ON_RENDER else os.environ.get("CCMS_PORT", "8090"))
 
 ALLOWED_PRIORITIES = {"Low", "Medium", "High"}
 ALLOWED_STATUSES = {"Pending", "In Progress", "Resolved", "Rejected"}
@@ -71,10 +75,20 @@ def verify_password(password: str, stored: str) -> tuple[bool, bool]:
 
 
 def get_connection() -> psycopg.Connection:
+    if DATABASE_URL:
+        return psycopg.connect(DATABASE_URL, row_factory=dict_row)
     return psycopg.connect(**DB_SETTINGS, row_factory=dict_row)
 
 
 def init_db() -> None:
+    admin_password = "admin123"
+    if ON_RENDER:
+        if not DATABASE_URL:
+            raise SystemExit("DATABASE_URL is required on Render.")
+        admin_password = os.environ.get("CCMS_ADMIN_PASSWORD", "")
+        if len(admin_password.strip()) < 16:
+            raise SystemExit("Set CCMS_ADMIN_PASSWORD to at least 16 characters on Render.")
+
     with open(DB_SCHEMA, encoding="utf-8") as schema, get_connection() as conn:
         conn.execute(schema.read())
 
@@ -107,7 +121,7 @@ def init_db() -> None:
                     "ADMIN-01",
                     "Estate & Maintenance Office",
                     "admin@cui.edu.pk",
-                    hash_password("admin123"),
+                    hash_password(admin_password),
                     now_iso(),
                 ),
             )
@@ -654,17 +668,22 @@ class AppHandler(BaseHTTPRequestHandler):
             "--no-password", "--no-owner", "--no-privileges", "--encoding=UTF8",
         ]
         command.extend(f"--table=public.{table}" for table in APPLICATION_TABLES)
-        env = {
-            **os.environ,
-            "PGHOST": DB_SETTINGS["host"],
-            "PGPORT": DB_SETTINGS["port"],
-            "PGDATABASE": DB_SETTINGS["dbname"],
-        }
+        env = os.environ.copy()
         try:
+            if DATABASE_URL:
+                options = conninfo_to_dict(DATABASE_URL)
+                # Keep the Render PostgreSQL password out of the pg_dump argument list.
+                if "password" in options:
+                    env["PGPASSWORD"] = options.pop("password")
+                command.append(f"--dbname={make_conninfo(**options)}")
+            else:
+                env.update(
+                    PGHOST=DB_SETTINGS["host"], PGPORT=DB_SETTINGS["port"], PGDATABASE=DB_SETTINGS["dbname"]
+                )
             sql_dump = subprocess.run(
                 command, env=env, stdin=subprocess.DEVNULL, capture_output=True, check=True
             ).stdout
-        except (OSError, subprocess.CalledProcessError):
+        except (OSError, psycopg.Error, subprocess.CalledProcessError):
             self.send_json(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": "Database export failed."})
             return
 
@@ -697,7 +716,7 @@ def run() -> None:
 
     init_db()
     server = ThreadingHTTPServer((HOST, PORT), AppHandler)
-    print(f"PostgreSQL database ready: {DB_SETTINGS['dbname']} at {DB_SETTINGS['host']}:{DB_SETTINGS['port']}")
+    print("PostgreSQL database ready.")
     print(f"Server running at: http://{HOST}:{PORT}")
     print("Press Ctrl+C to stop the server.")
     try:

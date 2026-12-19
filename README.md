@@ -45,3 +45,13 @@ With the application running, open a second PowerShell session in the project fo
 ```
 
 When prompted, enter the application administrator password. Set `CCMS_TEST_ADMIN_EMAIL` if the administrator uses a different email address. Each successful test run registers a test student and creates a resolved test complaint.
+
+## Deploy a demo on Render
+
+1. In the [Render Dashboard](https://dashboard.render.com/), choose **New > Blueprint** and connect the `zain204/university-complaint-system` repository on `main`.
+2. Confirm the Blueprint shows a Free Python web service and a Free PostgreSQL database. Enter a unique generated password of at least 16 characters for `CCMS_ADMIN_PASSWORD`, then deploy. The Blueprint connects the service to PostgreSQL through the internal `DATABASE_URL`.
+3. After the first deploy, open the service URL and check `/api/health`. In the administrator portal, sign in as `admin@cui.edu.pk` with the password you supplied and verify that **Export Database (.sql)** downloads a file.
+
+Startup creates the four tables, the existing default facility categories, and the demo administrator in the fresh database. The environment variable supplies the password when that administrator is first created. Use synthetic accounts and complaints for demonstrations. Keep the local SQLite migration and backups on your machine.
+
+The Blueprint uses PostgreSQL 15 to match the client available in Render's native runtime for SQL exports. The Free database expires 30 days after creation. [Render native runtimes](https://render.com/docs/native-runtimes) · [Render Free plan limits](https://render.com/docs/free)
