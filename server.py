@@ -30,7 +30,8 @@ from psycopg.rows import dict_row
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 ON_RENDER = os.environ.get("RENDER") == "true"
-if not ON_RENDER:
+ON_VERCEL = os.environ.get("VERCEL") == "1"
+if not (ON_RENDER or ON_VERCEL):
     load_dotenv(os.path.join(BASE_DIR, ".env"), interpolate=False)
 DATABASE_URL = os.environ.get("DATABASE_URL")
 DB_DIR = os.path.join(BASE_DIR, "database")
