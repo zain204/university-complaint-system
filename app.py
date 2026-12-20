@@ -1,14 +1,21 @@
 """WSGI entrypoint for the existing campus portal HTTP handlers."""
 
+from functools import cache
 from http import HTTPStatus
 from io import BytesIO
+import os
 
 from flask import Flask, Response, request
 import psycopg
 
-from server import AppHandler, DATABASE_URL, ON_VERCEL
+from server import AppHandler, DATABASE_URL, ON_VERCEL, init_db
 
 app = Flask(__name__, static_folder=None)
+
+
+@cache
+def initialize_hosted_database():
+    init_db()
 
 
 class FunctionRequest(AppHandler):
@@ -43,14 +50,19 @@ def dispatch(path):
     handler = FunctionRequest()
     method = "GET" if request.method == "HEAD" else request.method
     try:
-        if ON_VERCEL and not DATABASE_URL and path.startswith("api/"):
+        if ON_VERCEL and path.startswith("api/"):
+            if not DATABASE_URL or len(os.environ.get("CCMS_ADMIN_PASSWORD", "").strip()) < 16:
+                raise psycopg.OperationalError("Hosted database settings are incomplete.")
+            initialize_hosted_database()
+        getattr(handler, f"do_{method}")()
+    except psycopg.Error:
+        app.logger.warning("PostgreSQL request failed.")
+        if path.startswith("api/"):
+            handler = FunctionRequest()
             if path == "api/health":
                 handler.send_json(HTTPStatus.SERVICE_UNAVAILABLE, {"status": "error", "database": "postgresql"})
             else:
                 handler.send_json(HTTPStatus.SERVICE_UNAVAILABLE, {"error": "Database unavailable."})
         else:
-            getattr(handler, f"do_{method}")()
-    except psycopg.OperationalError:
-        app.logger.warning("PostgreSQL connection unavailable.")
-        handler.send_json(HTTPStatus.SERVICE_UNAVAILABLE, {"error": "Database unavailable."})
+            raise
     return Response(handler.wfile.getvalue(), status=handler.status, headers=handler.response_headers)

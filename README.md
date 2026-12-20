@@ -55,3 +55,26 @@ When prompted, enter the application administrator password. Set `CCMS_TEST_ADMI
 Startup creates the four tables, the existing default facility categories, and the demo administrator in the fresh database. The environment variable supplies the password when that administrator is first created. Use synthetic accounts and complaints for demonstrations. Keep the local SQLite migration and backups on your machine.
 
 The Blueprint uses PostgreSQL 15 to match the client available in Render's native runtime for SQL exports. The Free database expires 30 days after creation. [Render native runtimes](https://render.com/docs/native-runtimes) · [Render Free plan limits](https://render.com/docs/free)
+
+## Deploy on Vercel Hobby with Neon Free
+
+Import this repository on `main` into a Vercel Hobby project at the repository root. The Flask entry point in `app.py` serves the existing frontend and API together. In the project's Storage tab, add a Neon database on the Free plan and connect it to the Production environment. Use the pooled `DATABASE_URL` injected by the integration. If the integration uses a different variable name, set `DATABASE_URL` in Vercel to the pooled Neon connection string with TLS enabled.
+
+Set a unique generated password of at least 16 characters in the Production variable `CCMS_ADMIN_PASSWORD`, then deploy. The first API request creates the four application tables, the standard categories, and the application administrator `admin@cui.edu.pk`. That environment variable supplies the initial password. Vercel stores each session as a token digest in Neon's separate `ccms_private.sessions` table. Hosted sessions expire after 24 hours and signing out revokes the current session across instances.
+
+The Windows app continues to use the existing `PGHOST`, `PGPORT`, `PGUSER`, `PGDATABASE`, and `PGPASSWORD` from the local `.env`. Keep the Neon connection string in Vercel and use synthetic accounts and complaints for the hosted demo.
+
+### Copy demo records from Neon to a separate local database
+
+1. Sign in to the hosted administrator portal and download **Export Database (.sql)**. The file contains the four application tables and their records. Keep it private, as it contains demo account password hashes.
+2. From PowerShell in the download directory, create an empty database on your local PostgreSQL 18 server and import the file. Choose a fresh database name if `campus_complaints_demo` already exists. Run with a client that supports PostgreSQL's `COPY FROM STDIN`, such as `psql`.
+
+```powershell
+$pgBin = 'C:\Program Files\PostgreSQL\18\bin'
+& "$pgBin\createdb.exe" -h localhost -p 5432 -U postgres -W campus_complaints_demo
+if ($LASTEXITCODE -ne 0) { throw 'Demo database creation failed. Choose an unused database name.' }
+& "$pgBin\psql.exe" -X -h localhost -p 5432 -U postgres -W -d campus_complaints_demo -v ON_ERROR_STOP=1 -f .\campus_complaints_export.sql
+if ($LASTEXITCODE -ne 0) { throw 'Demo import failed.' }
+```
+
+Open `campus_complaints_demo` in pgAdmin or connect to it with `psql` to browse the imported records. To run the local portal against the demo copy, set `$env:PGDATABASE = 'campus_complaints_demo'` in a dedicated PowerShell session before running `.\start.bat`. Closing that shell restores your normal startup behavior.

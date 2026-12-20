@@ -24,6 +24,7 @@ import sys
 from urllib.parse import parse_qs, urlparse
 
 import psycopg
+from psycopg import sql
 from dotenv import load_dotenv
 from psycopg.conninfo import conninfo_to_dict, make_conninfo
 from psycopg.rows import dict_row
@@ -42,6 +43,7 @@ DB_SETTINGS = {
     "dbname": os.environ.get("PGDATABASE", "campus_complaints"),
 }
 APPLICATION_TABLES = ("users", "categories", "complaints", "complaint_history")
+TABLE_KEYS = ("user_id", "category_id", "complaint_id", "history_id")
 HOST = "0.0.0.0" if ON_RENDER else "127.0.0.1"
 PORT = int(os.environ.get("PORT", "10000") if ON_RENDER else os.environ.get("CCMS_PORT", "8090"))
 
@@ -77,21 +79,35 @@ def verify_password(password: str, stored: str) -> tuple[bool, bool]:
 
 def get_connection() -> psycopg.Connection:
     if DATABASE_URL:
-        return psycopg.connect(DATABASE_URL, row_factory=dict_row)
+        return psycopg.connect(DATABASE_URL, connect_timeout=10, row_factory=dict_row)
     return psycopg.connect(**DB_SETTINGS, row_factory=dict_row)
 
 
 def init_db() -> None:
     admin_password = "admin123"
-    if ON_RENDER:
+    if ON_RENDER or ON_VERCEL:
         if not DATABASE_URL:
-            raise SystemExit("DATABASE_URL is required on Render.")
+            raise SystemExit("DATABASE_URL is required on the hosted deployment.")
         admin_password = os.environ.get("CCMS_ADMIN_PASSWORD", "")
         if len(admin_password.strip()) < 16:
-            raise SystemExit("Set CCMS_ADMIN_PASSWORD to at least 16 characters on Render.")
+            raise SystemExit("Set CCMS_ADMIN_PASSWORD to at least 16 characters on the hosted deployment.")
 
     with open(DB_SCHEMA, encoding="utf-8") as schema, get_connection() as conn:
+        if ON_VERCEL:
+            # Serialize first startup across separate serverless instances.
+            conn.execute("SELECT pg_advisory_xact_lock(771148329)")
         conn.execute(schema.read())
+        if ON_VERCEL:
+            conn.execute(
+                """
+                CREATE SCHEMA IF NOT EXISTS ccms_private;
+                CREATE TABLE IF NOT EXISTS ccms_private.sessions (
+                    token_digest BYTEA PRIMARY KEY,
+                    user_id BIGINT NOT NULL REFERENCES public.users(user_id) ON DELETE CASCADE,
+                    expires_at TIMESTAMPTZ NOT NULL
+                );
+                """
+            )
 
         # Seed default facility categories if empty
         cat_count = conn.execute("SELECT COUNT(*) AS count FROM categories").fetchone()["count"]
@@ -128,6 +144,47 @@ def init_db() -> None:
             )
 
 
+def session_digest(token: str) -> bytes:
+    return hashlib.sha256(token.encode("utf-8")).digest()
+
+
+def export_hosted_sql() -> bytes:
+    # Vercel functions do not need a system pg_dump binary. Use PostgreSQL's
+    # text COPY format and the existing schema to produce a psql-readable dump.
+    with open(DB_SCHEMA, "rb") as schema:
+        dump = bytearray(b"BEGIN;\nSET LOCAL search_path = public;\nSET LOCAL client_encoding = 'UTF8';\n")
+        dump.extend(schema.read())
+        dump.extend(b"\n")
+    with get_connection() as conn, conn.cursor() as cursor:
+        cursor.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
+        cursor.execute("SET LOCAL client_encoding = 'UTF8'")
+        for table, key in zip(APPLICATION_TABLES, TABLE_KEYS, strict=True):
+            qualified = sql.Identifier("public", table)
+            dump.extend(sql.SQL("COPY {} FROM STDIN;\n").format(qualified).as_string(conn).encode())
+            with cursor.copy(sql.SQL("COPY {} TO STDOUT").format(qualified)) as rows:
+                for row in rows:
+                    dump.extend(row)
+            dump.extend(b"\\.\n")
+            cursor.execute(
+                """
+                SELECT pg_get_serial_sequence(%s, %s) AS sequence,
+                       COALESCE(last_value, 1) AS value, last_value IS NOT NULL AS called
+                FROM pg_sequences
+                WHERE quote_ident(schemaname) || '.' || quote_ident(sequencename) = pg_get_serial_sequence(%s, %s)
+                """,
+                (f"public.{table}", key, f"public.{table}", key),
+            )
+            identity = cursor.fetchone()
+            dump.extend(
+                sql.SQL("SELECT pg_catalog.setval({}, {}, {});\n")
+                .format(*(sql.Literal(identity[field]) for field in ("sequence", "value", "called")))
+                .as_string(conn)
+                .encode()
+            )
+    dump.extend(b"COMMIT;\n")
+    return bytes(dump)
+
+
 class AppHandler(BaseHTTPRequestHandler):
     server_version = "CCMS/1.0"
 
@@ -159,6 +216,16 @@ class AppHandler(BaseHTTPRequestHandler):
         token = self.headers.get("X-Session-Token", "").strip()
         if not token:
             return None
+        if ON_VERCEL:
+            with get_connection() as conn:
+                return conn.execute(
+                    """
+                    SELECT u.user_id, u.full_name, u.reg_no, u.department, u.email, u.role
+                    FROM ccms_private.sessions s JOIN public.users u USING (user_id)
+                    WHERE s.token_digest = %s AND s.expires_at > CURRENT_TIMESTAMP
+                    """,
+                    (session_digest(token),),
+                ).fetchone()
         return SESSIONS.get(token)
 
     def require_auth(self, role: str | None = None) -> dict | None:
@@ -371,13 +438,27 @@ class AppHandler(BaseHTTPRequestHandler):
             return
 
         token = secrets.token_hex(24)
-        SESSIONS[token] = user
+        if ON_VERCEL:
+            with get_connection() as conn:
+                conn.execute("DELETE FROM ccms_private.sessions WHERE expires_at <= CURRENT_TIMESTAMP")
+                conn.execute(
+                    """
+                    INSERT INTO ccms_private.sessions (token_digest, user_id, expires_at)
+                    VALUES (%s, %s, CURRENT_TIMESTAMP + INTERVAL '24 hours')
+                    """,
+                    (session_digest(token), user["user_id"]),
+                )
+        else:
+            SESSIONS[token] = user
         self.send_json(HTTPStatus.OK, {"token": token, "user": user})
 
     def handle_logout(self) -> None:
         token = self.headers.get("X-Session-Token", "").strip()
-        if token in SESSIONS:
-            del SESSIONS[token]
+        if ON_VERCEL and token:
+            with get_connection() as conn:
+                conn.execute("DELETE FROM ccms_private.sessions WHERE token_digest = %s", (session_digest(token),))
+        else:
+            SESSIONS.pop(token, None)
         self.send_json(HTTPStatus.OK, {"message": "Signed out."})
 
     def handle_get_complaints(self, query: dict) -> None:
@@ -664,26 +745,8 @@ class AppHandler(BaseHTTPRequestHandler):
         if not user:
             return
 
-        command = [
-            os.environ.get("PG_DUMP", "pg_dump"),
-            "--no-password", "--no-owner", "--no-privileges", "--encoding=UTF8",
-        ]
-        command.extend(f"--table=public.{table}" for table in APPLICATION_TABLES)
-        env = os.environ.copy()
         try:
-            if DATABASE_URL:
-                options = conninfo_to_dict(DATABASE_URL)
-                # Keep the Render PostgreSQL password out of the pg_dump argument list.
-                if "password" in options:
-                    env["PGPASSWORD"] = options.pop("password")
-                command.append(f"--dbname={make_conninfo(**options)}")
-            else:
-                env.update(
-                    PGHOST=DB_SETTINGS["host"], PGPORT=DB_SETTINGS["port"], PGDATABASE=DB_SETTINGS["dbname"]
-                )
-            sql_dump = subprocess.run(
-                command, env=env, stdin=subprocess.DEVNULL, capture_output=True, check=True
-            ).stdout
+            sql_dump = export_hosted_sql() if ON_VERCEL else export_with_pg_dump()
         except (OSError, psycopg.Error, subprocess.CalledProcessError):
             self.send_json(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": "Database export failed."})
             return
@@ -692,8 +755,26 @@ class AppHandler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", "application/sql; charset=utf-8")
         self.send_header("Content-Disposition", 'attachment; filename="campus_complaints_export.sql"')
         self.send_header("Content-Length", str(len(sql_dump)))
+        self.send_header("Cache-Control", "no-store")
         self.end_headers()
         self.wfile.write(sql_dump)
+
+
+def export_with_pg_dump() -> bytes:
+    command = [
+        os.environ.get("PG_DUMP", "pg_dump"),
+        "--no-password", "--no-owner", "--no-privileges", "--encoding=UTF8",
+    ]
+    command.extend(f"--table=public.{table}" for table in APPLICATION_TABLES)
+    env = os.environ.copy()
+    if DATABASE_URL:
+        options = conninfo_to_dict(DATABASE_URL)
+        if "password" in options:
+            env["PGPASSWORD"] = options.pop("password")
+        command.append(f"--dbname={make_conninfo(**options)}")
+    else:
+        env.update(PGHOST=DB_SETTINGS["host"], PGPORT=DB_SETTINGS["port"], PGDATABASE=DB_SETTINGS["dbname"])
+    return subprocess.run(command, env=env, stdin=subprocess.DEVNULL, capture_output=True, check=True).stdout
 
 
 def set_admin_password(new_password: str) -> None:

@@ -5,6 +5,7 @@ pgpass.conf
 .pg_service.conf
 pg_service.conf
 .venv/
+.vercel/
 __pycache__/
 
 # Local databases, journal files, backups, and application data exports
