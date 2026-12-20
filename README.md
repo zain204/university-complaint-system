@@ -58,7 +58,7 @@ The Blueprint uses PostgreSQL 15 to match the client available in Render's nativ
 
 ## Deploy on Vercel Hobby with Neon Free
 
-Import this repository on `main` into a Vercel Hobby project at the repository root. The Flask entry point in `app.py` serves the existing frontend and API together. In the project's Storage tab, add a Neon database on the Free plan and connect it to the Production environment. Use the pooled `DATABASE_URL` injected by the integration. If the integration uses a different variable name, set `DATABASE_URL` in Vercel to the pooled Neon connection string with TLS enabled.
+Import this repository on `main` into a Vercel Hobby project at the repository root. The Flask entry point in `app.py` serves the existing frontend and API together. In the project's Storage tab, add a Neon database on the Free plan and connect it to the Production environment. Use the pooled `DATABASE_URL` injected by the integration. If the project already has PostgreSQL settings, connect Neon with the `NEON` prefix so its pooled URL is injected as `NEON_DATABASE_URL`. Vercel gives that URL precedence.
 
 Set a unique generated password of at least 16 characters in the Production variable `CCMS_ADMIN_PASSWORD`, then deploy. The first API request creates the four application tables, the standard categories, and the application administrator `admin@cui.edu.pk`. That environment variable supplies the initial password. Vercel stores each session as a token digest in Neon's separate `ccms_private.sessions` table. Hosted sessions expire after 24 hours and signing out revokes the current session across instances.
 

@@ -34,7 +34,7 @@ ON_RENDER = os.environ.get("RENDER") == "true"
 ON_VERCEL = os.environ.get("VERCEL") == "1"
 if not (ON_RENDER or ON_VERCEL):
     load_dotenv(os.path.join(BASE_DIR, ".env"), interpolate=False)
-DATABASE_URL = os.environ.get("DATABASE_URL")
+DATABASE_URL = (os.environ.get("NEON_DATABASE_URL") if ON_VERCEL else None) or os.environ.get("DATABASE_URL")
 DB_DIR = os.path.join(BASE_DIR, "database")
 DB_SCHEMA = os.path.join(DB_DIR, "campus_complaints.sql")
 DB_SETTINGS = {
@@ -87,7 +87,7 @@ def init_db() -> None:
     admin_password = "admin123"
     if ON_RENDER or ON_VERCEL:
         if not DATABASE_URL:
-            raise SystemExit("DATABASE_URL is required on the hosted deployment.")
+            raise SystemExit("A hosted PostgreSQL connection URL is required.")
         admin_password = os.environ.get("CCMS_ADMIN_PASSWORD", "")
         if len(admin_password.strip()) < 16:
             raise SystemExit("Set CCMS_ADMIN_PASSWORD to at least 16 characters on the hosted deployment.")
